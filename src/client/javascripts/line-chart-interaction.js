@@ -6,8 +6,6 @@ const THRESHOLD_DETECTION_TOLERANCE_PX = 12
 const TOUCH_EDGE_PAN_THRESHOLD_PX = 16
 const WIDE_TIME_RANGES = new Set(['6m', '1y', '3y'])
 const DATA_POINT_FOCUSABLE_SELECTOR = 'data-point-focusable'
-const DATE_PROMPT_WIDTH = 180
-const DATE_PROMPT_HEIGHT = 35
 
 function getPathLength (timeRange) {
   return WIDE_TIME_RANGES.has(timeRange) ? TOOLTIP_PATH_LENGTH_WIDE : TOOLTIP_PATH_LENGTH
@@ -30,7 +28,7 @@ function clampTooltipX (x, pathLength, chartWidth) {
 }
 
 export function createTooltipManager (tooltipConfig) {
-  const { tooltip, tooltipPath, tooltipValue, tooltipDescription, datePrompt, locator, getHeight, getWidth, dataType, latestDateTime, timeRange, enableZoom } = tooltipConfig
+  const { tooltip, tooltipPath, tooltipValue, tooltipDescription, locator, getHeight, getWidth, dataType, latestDateTime, timeRange } = tooltipConfig
 
   function setThresholdHoverState (isHovering) {
     const svgNode = tooltip.node()?.ownerSVGElement
@@ -52,19 +50,11 @@ export function createTooltipManager (tooltipConfig) {
     const chartWidth = typeof getWidth === 'function' ? getWidth() : null
     x = clampTooltipX(x - (pathLength / 2), pathLength, chartWidth)
     // Tooltip stays pinned to the top of the chart; only horizontal position tracks the mouse
-    const y = TOOLTIP_MARGIN_TOP + (enableZoom ? DATE_PROMPT_HEIGHT : 0)
+    const y = TOOLTIP_MARGIN_TOP
 
     tooltip.attr('transform', `translate(${x.toFixed(0)},${y.toFixed(0)})`)
     tooltip.classed('tooltip--visible', true)
     tooltip.raise()
-
-    if (enableZoom) {
-      const promptX = clampTooltipX(locatorX - DATE_PROMPT_WIDTH / 2, DATE_PROMPT_WIDTH, chartWidth)
-      datePrompt.attr('transform', `translate(${Math.max(0, promptX).toFixed(0)},0)`)
-      datePrompt.classed('date-prompt--visible', true).classed('date-prompt--locked', Boolean(isLocked))
-      datePrompt.select('text').text(isLocked ? 'Zoom for more detail' : 'Tap to select a date')
-      datePrompt.raise()
-    }
 
     const locatorY = Math.floor(yScaleFunc(dataType === 'river' && dataPoint.value < 0 ? 0 : dataPoint.value))
     locator.classed('locator--forecast', new Date(dataPoint.dateTime) > new Date(latestDateTime))
@@ -95,7 +85,6 @@ export function createTooltipManager (tooltipConfig) {
 
   function hide () {
     tooltip.classed('tooltip--visible', false)
-    datePrompt.classed('date-prompt--visible', false)
     locator.classed('locator--visible', false)
     locator.select('.locator__line').classed('locator__line--locked', false)
     setThresholdHoverState(false)

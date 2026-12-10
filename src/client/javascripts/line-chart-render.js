@@ -554,10 +554,6 @@ export function initializeSVG(containerId) {
 
   const significantContainer = mainGroup.append('g').attr('class', 'significant').attr('role', 'grid').append('g').attr('role', 'row')
 
-  const datePrompt = mainGroup.append('g').attr('class', 'date-prompt').attr(ARIA_HIDDEN_STRING, ARIA_HIDDEN)
-  datePrompt.append('rect').attr('width', 180).attr('height', 35)
-  datePrompt.append('text').attr('x', 90).attr('y', 22).attr('text-anchor', 'middle')
-
   const tooltip = mainGroup.append('g').attr('class', 'tooltip').attr(ARIA_HIDDEN_STRING, ARIA_HIDDEN)
   const tooltipPath = tooltip.append('path').attr('class', 'tooltip-bg')
   const tooltipText = tooltip.append('text').attr('class', 'tooltip-text')
@@ -573,7 +569,6 @@ export function initializeSVG(containerId) {
     thresholdsContainer,
     locator,
     significantContainer,
-    datePrompt,
     tooltip,
     tooltipPath,
     tooltipValue,

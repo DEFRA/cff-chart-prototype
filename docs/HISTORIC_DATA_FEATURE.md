@@ -24,6 +24,8 @@ Historic ranges are disabled when no stored data is available. Historic readings
 
 For historic views, readings are merged with recent telemetry, with recent telemetry taking precedence for duplicate timestamps. The combined readings are sorted and filtered to the selected range. The chart renderer samples data according to the visible domain as users zoom; the former style B sampling path is no longer used.
 
+Historic charts keep six equal time-axis divisions while zooming and panning, whether or not the live "now" indicator is visible.
+
 Reference-line controls for the latest level, highest recorded level and top of the normal range are available on every station chart.
 
 ## Implementation

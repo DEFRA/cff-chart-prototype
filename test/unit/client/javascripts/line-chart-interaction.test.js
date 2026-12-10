@@ -4,7 +4,7 @@ import { scaleLinear, scaleTime } from 'd3-scale'
 import { initializeSVG } from '../../../../src/client/javascripts/line-chart-render.js'
 import { createTooltipManager, setupEventHandlers } from '../../../../src/client/javascripts/line-chart-interaction.js'
 
-describe('chart date selection prompt', () => {
+describe('chart date selection tooltip', () => {
   let dom
   let previousDocument
 
@@ -19,7 +19,7 @@ describe('chart date selection prompt', () => {
     dom.window.close()
   })
 
-  function setupChart(enableZoom) {
+  function setupChart(timeRange = '6m') {
     const container = document.getElementById('line-chart')
     const elements = initializeSVG('line-chart')
     elements.tooltip.select('text').node().getBBox = () => ({ height: 45 })
@@ -34,8 +34,7 @@ describe('chart date selection prompt', () => {
       getWidth: () => 500,
       dataType: 'river',
       latestDateTime: point.dateTime,
-      timeRange: enableZoom ? '6m' : '5d',
-      enableZoom
+      timeRange
     })
     setupEventHandlers(container, elements.svg, () => ({
       margin: { left: 0, top: 0 },
@@ -48,37 +47,35 @@ describe('chart date selection prompt', () => {
   }
 
   test('tracks the selected date, locks on click, and hides after deselection', () => {
-    const { container, elements, manager, point, xScale, yScale } = setupChart(true)
+    const { container, elements } = setupChart()
     const svg = elements.svg.node()
-    const prompt = elements.datePrompt
+    const tooltip = elements.tooltip
+    const locatorLine = elements.locator.select('.locator__line')
 
     svg.dispatchEvent(new dom.window.MouseEvent('mousemove', { clientX: 250, clientY: 100, bubbles: true }))
-    expect(prompt.classed('date-prompt--visible')).toBe(true)
-    expect(prompt.classed('date-prompt--locked')).toBe(false)
-    expect(prompt.select('text').text()).toBe('Tap to select a date')
-    expect(prompt.attr('transform')).toBe(`translate(${Math.round(xScale(new Date(point.dateTime)) - 90)},0)`)
+    expect(tooltip.classed('tooltip--visible')).toBe(true)
+    expect(locatorLine.classed('locator__line--locked')).toBe(false)
+    expect(elements.tooltipValue.text()).toBe('0.10m')
+    expect(svg.querySelector('.date-prompt')).toBeNull()
 
     svg.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 250, bubbles: true }))
-    expect(prompt.classed('date-prompt--locked')).toBe(true)
-    expect(prompt.select('text').text()).toBe('Zoom for more detail')
+    expect(locatorLine.classed('locator__line--locked')).toBe(true)
     container.dispatchEvent(new dom.window.MouseEvent('mouseleave'))
-    expect(prompt.classed('date-prompt--visible')).toBe(true)
-
-    manager.show(point, () => 499, yScale, true)
-    expect(prompt.attr('transform')).toBe('translate(320,0)')
-    manager.show(point, () => 1, yScale, true)
-    expect(prompt.attr('transform')).toBe('translate(0,0)')
+    expect(tooltip.classed('tooltip--visible')).toBe(true)
+    expect(svg.querySelector('.date-prompt')).toBeNull()
 
     svg.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 250, bubbles: true }))
-    expect(prompt.classed('date-prompt--locked')).toBe(false)
-    expect(prompt.select('text').text()).toBe('Tap to select a date')
+    expect(locatorLine.classed('locator__line--locked')).toBe(false)
     container.dispatchEvent(new dom.window.MouseEvent('mouseleave'))
-    expect(prompt.classed('date-prompt--visible')).toBe(false)
+    expect(tooltip.classed('tooltip--visible')).toBe(false)
   })
 
-  test('does not show the zoom prompt on the five-day chart', () => {
-    const { elements, manager, point, xScale, yScale } = setupChart(false)
+  test.each(['5d', '6m', '1y', '3y'])('positions the tooltip at the top without an instruction label (%s)', (timeRange) => {
+    const { elements, manager, point, xScale, yScale } = setupChart(timeRange)
     manager.show(point, xScale, yScale)
-    expect(elements.datePrompt.classed('date-prompt--visible')).toBe(false)
+    expect(elements.tooltip.attr('transform')).toMatch(/,10\)$/)
+    expect(elements.svg.node().textContent).not.toMatch(/Tap to select a date|Zoom for more detail/)
+    manager.show(point, xScale, yScale, true)
+    expect(elements.svg.node().textContent).not.toMatch(/Tap to select a date|Zoom for more detail/)
   })
 })

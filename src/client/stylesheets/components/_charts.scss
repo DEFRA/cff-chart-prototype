@@ -310,34 +310,6 @@
       }
     }
 
-    .date-prompt {
-      opacity: 0;
-      pointer-events: none;
-
-      &--visible {
-        opacity: 1;
-      }
-
-      rect {
-        fill: #d0d0d0;
-      }
-
-      text {
-        fill: #0b0c0c;
-        font-size: 16px;
-      }
-
-      &--locked {
-        rect {
-          fill: #d2e2f1;
-        }
-
-        text {
-          fill: #003078;
-        }
-      }
-    }
-
     .tooltip {
       opacity: 0;
       pointer-events: none;
@@ -443,7 +415,6 @@
 
       .locator__line,
       .locator-point,
-      .date-prompt,
       .tooltip {
         display: none;
       }

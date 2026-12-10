@@ -235,7 +235,6 @@ function setupChartContext (containerId, data, options) {
     thresholdsContainer,
     locator,
     significantContainer,
-    datePrompt,
     tooltip,
     tooltipPath,
     tooltipValue,
@@ -277,7 +276,6 @@ function setupChartContext (containerId, data, options) {
     thresholdsContainer,
     locator,
     significantContainer,
-    datePrompt,
     tooltip,
     tooltipPath,
     tooltipValue,
@@ -295,14 +293,12 @@ function setupTooltipManager (context) {
     tooltipPath: context.tooltipPath,
     tooltipValue: context.tooltipValue,
     tooltipDescription: context.tooltipDescription,
-    datePrompt: context.datePrompt,
     locator: context.locator,
     getHeight: () => context.stateRef.height,
     getWidth: () => context.stateRef.width,
     dataType: context.dataCache.type,
     latestDateTime: context.dataCache.latestDateTime,
-    timeRange: context.timeRange,
-    enableZoom: context.enableZoom
+    timeRange: context.timeRange
   })
 }
 

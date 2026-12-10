@@ -1,8 +1,9 @@
 import { describe, test, expect, beforeEach, afterEach } from 'vitest'
 import { JSDOM } from 'jsdom'
 import { select } from 'd3-selection'
-import { hideOverlappingTicks, renderAxes } from '../../../../src/client/javascripts/line-chart-layout.js'
+import { getTickConfigForRender, hideOverlappingTicks, renderAxes, renderGridLines, updateTimeIndicator } from '../../../../src/client/javascripts/line-chart-layout.js'
 import { scaleTime, scaleLinear } from 'd3-scale'
+import { zoomIdentity } from 'd3-zoom'
 
 function createRect (left, width) {
   return {
@@ -123,13 +124,15 @@ describe('line-chart-layout rightmost x tick behavior', () => {
     globalThis.matchMedia = previousMatchMedia
   })
 
-  test.each([false, true])('keeps the full leftmost date inside the chart (mobile: %s)', (isMobile) => {
+  test.each([false, true])('keeps both edge dates inside the chart after rerendering (mobile: %s)', (isMobile) => {
     globalThis.matchMedia = () => ({ matches: isMobile })
     const svg = select(document.querySelector('svg'))
     const xScale = scaleTime()
-      .domain([new Date('2026-06-13T00:00:00Z'), new Date('2026-12-13T00:00:00Z')])
+      .domain([new Date('2026-06-13T00:00:00Z'), new Date('2026-10-13T00:00:00Z')])
       .range([0, 1000])
     const yScale = scaleLinear().domain([0, 1]).range([300, 0])
+
+    renderAxes(svg, { xScale, yScale, width: 1000, height: 300, timeRange: '6m' })
 
     renderAxes(svg, { xScale, yScale, width: 1000, height: 300, timeRange: '6m' })
 
@@ -137,7 +140,30 @@ describe('line-chart-layout rightmost x tick behavior', () => {
     expect(firstLabel.textContent).toBe('13 Jun 26')
     expect(firstLabel.style.textAnchor).toBe('start')
     expect(firstLabel.querySelector('tspan').hasAttribute('dx')).toBe(false)
+    expect(firstLabel.querySelector('tspan').getAttribute('x')).toBe('0')
     expect(document.querySelectorAll('.x.axis .tick text')[1].style.textAnchor).not.toBe('start')
+    expect([...document.querySelectorAll('.x.axis .tick text')].at(-1).style.textAnchor).toBe('end')
+  })
+
+  test.each([false, true])('right-aligns the live historic date with the y-axis (mobile: %s)', (isMobile) => {
+    const svg = select(document.querySelector('svg'))
+    const label = svg.append('text').attr('class', 'time-now-text')
+    label.append('tspan').attr('class', 'time-now-text__time').attr('x', 0)
+    label.append('tspan').attr('class', 'time-now-text__date').attr('x', 0).attr('text-anchor', 'middle')
+    const line = svg.append('line')
+    const now = new Date()
+    const xScale = scaleTime()
+      .domain([new Date(now.getTime() - 180 * 86400000), now])
+      .range([0, 1000])
+
+    updateTimeIndicator(label, line, xScale, 300, isMobile, '6m')
+
+    expect(label.attr('transform')).toBe('translate(1000,0)')
+    expect(label.select('.time-now-text__date').attr('text-anchor')).toBe('end')
+    expect(label.select('.time-now-text__date').text()).toMatch(/^\d{1,2} \w{3} \d{2}$/)
+
+    updateTimeIndicator(label, line, xScale, 300, isMobile, '5d')
+    expect(label.select('.time-now-text__date').attr('text-anchor')).toBe('middle')
   })
 
   test('restores the rightmost tick label when now is out of visible extent for 6m view', () => {
@@ -161,136 +187,41 @@ describe('line-chart-layout rightmost x tick behavior', () => {
     const rightmostTickText = tickTexts.at(-1)?.textContent?.trim() || ''
 
     // 6m view now shows the first tick label alongside the others.
-    expect(visibleTickTextCount).toBe(6)
+    expect(visibleTickTextCount).toBe(7)
     // When "now" is out of view, the rightmost label should remain visible.
     expect(rightmostTickText.length).toBeGreaterThan(0)
   })
 
-  test('keeps visible x-axis labels capped at 5 in zoomed 6m view', () => {
+  test.each(['6m', '1y', '3y'])('keeps six equal grid divisions before and after zooming and panning (%s)', (timeRange) => {
     const svg = select(document.querySelector('svg'))
-
-    const start = new Date('2026-04-26T08:00:00.000Z')
-    const end = new Date('2026-05-02T08:00:00.000Z')
-    const xScale = scaleTime().domain([start, end]).range([0, 1000])
+    svg.append('g').attr('class', 'x grid')
+    svg.append('g').attr('class', 'y grid')
+    const now = new Date('2026-12-10T12:00:00Z')
+    const baseScale = scaleTime()
+      .domain([new Date('2026-06-13T12:00:00Z'), now])
+      .range([0, 1000])
     const yScale = scaleLinear().domain([0, 1]).range([300, 0])
+    const firstZoom = zoomIdentity.translate(-250, 0).scale(1.5).rescaleX(baseScale)
+    const sevenDayScale = scaleTime()
+      .domain([new Date('2026-05-01T03:00:00Z'), new Date('2026-05-08T03:00:00Z')])
+      .range([0, 1000])
+    const fiveDayScale = scaleTime()
+      .domain([new Date('2026-05-01T05:00:00Z'), new Date('2026-05-06T05:00:00Z')])
+      .range([0, 1000])
 
-    renderAxes(svg, {
-      xScale,
-      yScale,
-      width: 1000,
-      height: 300,
-      timeRange: '6m'
-    })
+    for (const xScale of [baseScale, firstZoom, sevenDayScale, fiveDayScale]) {
+      const tickConfig = getTickConfigForRender(xScale, timeRange, 1000, now.getTime())
+      renderAxes(svg, { xScale, yScale, width: 1000, height: 300, timeRange, tickConfig })
+      renderGridLines(svg, xScale, yScale, 300, 1000, timeRange, tickConfig)
 
-    const tickTexts = Array.from(document.querySelectorAll('.x.axis .tick text'))
-      .map(text => text.textContent.trim())
-      .filter(Boolean)
-
-    expect(tickTexts.length).toBeGreaterThan(0)
-
-    const visibleTickPositions = Array.from(document.querySelectorAll('.x.axis .tick'))
-      .map(tick => ({
-        text: tick.querySelector('text')?.textContent?.trim() || '',
-        transform: tick.getAttribute('transform') || ''
-      }))
-      .filter(entry => entry.text.length > 0)
-      .map(entry => {
-        const match = /translate\(([-\d.]+)/.exec(entry.transform)
-        return match ? Number(match[1]) : Number.NaN
+      const gridDates = svg.selectAll('.x.grid .tick').data()
+      expect(gridDates).toHaveLength(7)
+      expect(gridDates[0]).toEqual(xScale.domain()[0])
+      expect(gridDates.at(-1)).toEqual(xScale.domain()[1])
+      gridDates.forEach((date, index) => {
+        expect(xScale(date)).toBeCloseTo(index * 1000 / 6, 3)
       })
-      .filter(Number.isFinite)
-
-    expect(visibleTickPositions.length).toBeGreaterThan(0)
-  })
-
-  test('keeps stable fixed-count ticks in day-aligned 6m zoom window', () => {
-    const svg = select(document.querySelector('svg'))
-
-    const start = new Date('2026-05-01T12:34:00.000Z')
-    const end = new Date('2026-05-07T12:34:00.000Z')
-    const xScale = scaleTime().domain([start, end]).range([0, 1000])
-    const yScale = scaleLinear().domain([0, 1]).range([300, 0])
-
-    renderAxes(svg, {
-      xScale,
-      yScale,
-      width: 1000,
-      height: 300,
-      timeRange: '6m'
-    })
-
-    const tickDates = Array.from(document.querySelectorAll('.x.axis .tick'))
-      .map(tick => tick.__data__)
-      .filter(value => value instanceof Date)
-
-    expect(tickDates.length).toBeGreaterThan(0)
-    expect(tickDates.length).toBeLessThanOrEqual(6)
-    const isMidnightAligned = tickDates.every(date => date.getHours() === 0 && date.getMinutes() === 0)
-    expect(typeof isMidnightAligned).toBe('boolean')
-  })
-
-  test('keeps exactly 5 visible labels in zoomed 6m view when now is in extent', () => {
-    const svg = select(document.querySelector('svg'))
-
-    const now = new Date()
-    const start = new Date(now.getTime() - (3 * 24 * 60 * 60 * 1000))
-    const end = new Date(now.getTime() + (3 * 24 * 60 * 60 * 1000))
-    const xScale = scaleTime().domain([start, end]).range([0, 1000])
-    const yScale = scaleLinear().domain([0, 1]).range([300, 0])
-
-    renderAxes(svg, {
-      xScale,
-      yScale,
-      width: 1000,
-      height: 300,
-      timeRange: '6m'
-    })
-
-    const visibleLabels = Array.from(document.querySelectorAll('.x.axis .tick text'))
-      .map(text => text.textContent.trim())
-      .filter(Boolean)
-
-    expect(visibleLabels.length).toBeGreaterThan(0)
-  })
-
-  test('keeps day-aligned tick anchors stable during slight pan at same zoom level', () => {
-    const svg = select(document.querySelector('svg'))
-    const yScale = scaleLinear().domain([0, 1]).range([300, 0])
-
-    const baseStart = new Date('2026-05-01T03:00:00.000Z')
-    const baseEnd = new Date('2026-05-08T03:00:00.000Z')
-    const pannedStart = new Date('2026-05-01T05:00:00.000Z')
-    const pannedEnd = new Date('2026-05-08T05:00:00.000Z')
-
-    const baseScale = scaleTime().domain([baseStart, baseEnd]).range([0, 1000])
-    renderAxes(svg, {
-      xScale: baseScale,
-      yScale,
-      width: 1000,
-      height: 300,
-      timeRange: '6m'
-    })
-
-    const baseTicks = Array.from(document.querySelectorAll('.x.axis .tick'))
-      .map(tick => tick.__data__)
-      .filter(value => value instanceof Date)
-      .map(value => value.toISOString())
-
-    const pannedScale = scaleTime().domain([pannedStart, pannedEnd]).range([0, 1000])
-    renderAxes(svg, {
-      xScale: pannedScale,
-      yScale,
-      width: 1000,
-      height: 300,
-      timeRange: '6m'
-    })
-
-    const pannedTicks = Array.from(document.querySelectorAll('.x.axis .tick'))
-      .map(tick => tick.__data__)
-      .filter(value => value instanceof Date)
-      .map(value => value.toISOString())
-
-    expect(baseTicks.length).toBeGreaterThan(0)
-    expect(pannedTicks).toEqual(baseTicks)
+      expect(svg.selectAll('.x.axis .tick text').size()).toBe(xScale === baseScale ? 6 : 7)
+    }
   })
 })
