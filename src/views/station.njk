@@ -1,6 +1,7 @@
 {% extends "govuk/template.njk" %}
 
 {% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
 
 {% set assetUrl = false %}
 {% set webAppManifest = false %}
@@ -129,6 +130,15 @@
           <h2 class="govuk-heading-s govuk-!-margin-bottom-0">
           Height in metres over the <span id="chart-time-range">last 5 days</span>
           </h2>
+          <div class="govuk-grid-column-full">
+            <div class="forecast-notice">
+
+              {% call govukInsetText({classes: 'forecast-text'}) %}Automated model forecast: highest level 0.47m at 9am on 13 December 2025.
+                  <a href="#" class="govuk-link">Read about how we forecast river levels.</a>
+              {% endcall %}
+
+            </div>
+          </div>
 
             {# Time filter links for interactive timeline #}
             <nav id="time-filter-nav" class="defra-line-chart__time-filters" aria-label="Chart time ranges">
