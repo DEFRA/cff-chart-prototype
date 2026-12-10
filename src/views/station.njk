@@ -156,18 +156,6 @@
           {# Zoom control buttons aligned like service prototype #}
           <div class="defra-line-chart__control-row" style="display: none;">
             <div id="zoom-control-buttons">
-              <button type="button" id="pan-left-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Pan chart left" aria-controls="line-chart-visualisation">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="19" y1="12" x2="7" y2="12"></line>
-                  <polyline points="11 8 7 12 11 16"></polyline>
-                </svg>
-              </button>
-              <button type="button" id="pan-right-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Pan chart right" aria-controls="line-chart-visualisation">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="5" y1="12" x2="17" y2="12"></line>
-                  <polyline points="13 8 17 12 13 16"></polyline>
-                </svg>
-              </button>
               <button type="button" id="zoom-in-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Zoom in" aria-controls="line-chart-visualisation">
                 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle>
@@ -176,20 +164,32 @@
                   <line x1="7.5" y1="10.5" x2="13.5" y2="10.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
                 </svg>
               </button>
-              <button type="button" id="zoom-out-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Zoom out" aria-controls="line-chart-visualisation">
+              <button type="button" id="zoom-out-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Zoom out" aria-controls="line-chart-visualisation" disabled>
                 <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                   <circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2"></circle>
                   <line x1="15.8" y1="15.8" x2="21" y2="21" stroke="currentColor" stroke-width="3" stroke-linecap="round"></line>
                   <line x1="7.5" y1="10.5" x2="13.5" y2="10.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"></line>
                 </svg>
               </button>
-              <button type="button" id="zoom-reset-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0 defra-line-chart__reset-btn" data-module="govuk-button" aria-label="Reset chart view" aria-controls="line-chart-visualisation">
-                <svg class="defra-line-chart__reset-full" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path>
+              <button type="button" id="pan-left-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Pan chart left" aria-controls="line-chart-visualisation" disabled>
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="19" y1="12" x2="7" y2="12"></line>
+                  <polyline points="11 8 7 12 11 16"></polyline>
+                </svg>
+              </button>
+              <button type="button" id="pan-right-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0" data-module="govuk-button" aria-label="Pan chart right" aria-controls="line-chart-visualisation" disabled>
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="5" y1="12" x2="17" y2="12"></line>
+                  <polyline points="13 8 17 12 13 16"></polyline>
+                </svg>
+              </button>
+              <button type="button" id="zoom-reset-btn" class="govuk-button govuk-button--secondary govuk-!-margin-bottom-0 defra-line-chart__reset-btn" data-module="govuk-button" aria-label="Reset chart view" aria-controls="line-chart-visualisation" disabled>
+                <svg class="defra-line-chart__reset-full" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true" focusable="false">
+                  <path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8Z"></path>
                 </svg>
                 <span class="defra-line-chart__reset-short">
-                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path>
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor" aria-hidden="true" focusable="false">
+                    <path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8Z"></path>
                   </svg>
                 </span>
               </button>
