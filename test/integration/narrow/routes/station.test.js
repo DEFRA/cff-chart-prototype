@@ -223,6 +223,12 @@ describe('Station route', () => {
     const $ = load(response.payload)
     expect($('.time-filter-link').map((_index, link) => $(link).attr('data-filter')).get()).toEqual(['5d', '6m', '1y', '3y'])
     expect($('#zoom-control-buttons').length).toBe(1)
+    expect($('#zoom-control-buttons button').map((_index, button) => $(button).attr('id')).get()).toEqual([
+      'zoom-in-btn', 'zoom-out-btn', 'pan-left-btn', 'pan-right-btn', 'zoom-reset-btn'
+    ])
+    expect($('#zoom-control-buttons button:disabled').map((_index, button) => $(button).attr('id')).get()).toEqual([
+      'zoom-out-btn', 'pan-left-btn', 'pan-right-btn', 'zoom-reset-btn'
+    ])
     expect($('#chart-threshold-controls').length).toBe(1)
     expect(response.payload).not.toContain('chartStyle')
   })

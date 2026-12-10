@@ -5,7 +5,6 @@ import {
   DISPLAYED_HOUR_ON_X_AXIS,
   Y_AXIS_CLASS,
   TEXT_ANCHOR_START,
-  TEXT_ANCHOR_MIDDLE,
   TEXT_ANCHOR_ATTR,
   TICK_OFFSET_X1,
   TICK_TEXT_OFFSET_X,
@@ -45,8 +44,6 @@ const MOBILE_Y_TICK_TEXT_OFFSET = 6
 const SVG_NAMESPACE_URI = 'http://www.w3.org/2000/svg'
 const FULL_FIVE_DAY_VIEW_DURATION_THRESHOLD = 4.5
 const MS_PER_DAY = 1000 * 60 * 60 * 24
-const FIRST_TICK_OFFSET_DESKTOP = '12'
-const FIRST_TICK_OFFSET_MOBILE = '0'
 const TIME_INDICATOR_RANGES = new Set([FIVE_DAY_RANGE, SIX_MONTH_RANGE, ONE_YEAR_RANGE, THREE_YEAR_RANGE])
 const DAY_ALIGNED_TICK_THRESHOLD_DAYS = 7
 const DAY_ALIGNED_MIN_DURATION_DAYS = 4
@@ -254,8 +251,6 @@ function removeFirstTickLabel (svg) {
 function alignEdgeTickLabels (svg) {
   const xAxisTicks = svg.select('.x.axis').selectAll('.tick')
   const tickCount = xAxisTicks.size()
-  const isMobileViewport = globalThis.matchMedia?.(MOBILE_MAX_WIDTH_MEDIA_QUERY)?.matches ?? false
-  const firstTickOffset = isMobileViewport ? FIRST_TICK_OFFSET_MOBILE : FIRST_TICK_OFFSET_DESKTOP
 
   if (tickCount === 0) {
     return
@@ -263,21 +258,7 @@ function alignEdgeTickLabels (svg) {
 
   const firstTickText = select(xAxisTicks.nodes()[0]).select('text')
   if (!firstTickText.empty()) {
-    firstTickText.style(TEXT_ANCHOR_ATTR, TEXT_ANCHOR_MIDDLE)
-
-    if (firstTickOffset === FIRST_TICK_OFFSET_MOBILE) {
-      return
-    }
-
-    firstTickText.selectAll('tspan').each(function () {
-      const tspan = select(this)
-      const currentX = tspan.attr('x')
-      if (currentX !== null) {
-        tspan.attr('x', firstTickOffset)
-      } else {
-        tspan.attr('dx', firstTickOffset)
-      }
-    })
+    firstTickText.style(TEXT_ANCHOR_ATTR, TEXT_ANCHOR_START)
   }
 }
 

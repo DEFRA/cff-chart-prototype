@@ -1,6 +1,7 @@
 import { describe, beforeEach, afterEach, test, expect, vi } from 'vitest'
 import { initAll } from 'govuk-frontend'
 import { JSDOM } from 'jsdom'
+import { setupZoomControls } from '../../../../src/client/javascripts/application-ui.js'
 
 vi.mock('govuk-frontend', () => ({
   initAll: vi.fn()
@@ -162,6 +163,39 @@ describe('interactive chart rendering', () => {
         historicData: [{ dateTime: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(), value: 1.2 }]
       }
     }
+  })
+
+  describe('zoom control states', () => {
+    test('enables controls after zooming and disables them again on reset', () => {
+      const previousDocument = globalThis.document
+      const dom = new JSDOM(`
+        <div id="line-chart"></div>
+        <button id="zoom-in-btn"></button>
+        <button id="zoom-out-btn"></button>
+        <button id="pan-left-btn"></button>
+        <button id="pan-right-btn"></button>
+        <button id="zoom-reset-btn"></button>
+      `)
+      globalThis.document = dom.window.document
+
+      try {
+        setupZoomControls()
+        const chart = document.getElementById('line-chart')
+        const buttons = [...document.querySelectorAll('button')]
+
+        expect(buttons.map(button => button.disabled)).toEqual([false, true, true, true, true])
+        expect(chart.classList.contains('defra-line-chart__container--zoomed')).toBe(false)
+        chart.updateZoomControls(2)
+        expect(buttons.map(button => button.disabled)).toEqual([false, false, false, false, false])
+        expect(chart.classList.contains('defra-line-chart__container--zoomed')).toBe(true)
+        chart.updateZoomControls(1)
+        expect(buttons.map(button => button.disabled)).toEqual([false, true, true, true, true])
+        expect(chart.classList.contains('defra-line-chart__container--zoomed')).toBe(false)
+      } finally {
+        globalThis.document = previousDocument
+        dom.window.close()
+      }
+    })
   })
 
   afterEach(() => {

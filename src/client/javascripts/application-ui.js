@@ -130,6 +130,8 @@ export function setupZoomControls() {
   const chartContainer = document.getElementById(LINE_CHART_ID)
 
   const updateZoomButtonStates = (scale = 1) => {
+    chartContainer?.classList.toggle('defra-line-chart__container--zoomed', scale > 1)
+
     if (!zoomInBtn || !zoomOutBtn || !zoomResetBtn || !panLeftBtn || !panRightBtn) {
       return
     }

@@ -123,6 +123,23 @@ describe('line-chart-layout rightmost x tick behavior', () => {
     globalThis.matchMedia = previousMatchMedia
   })
 
+  test.each([false, true])('keeps the full leftmost date inside the chart (mobile: %s)', (isMobile) => {
+    globalThis.matchMedia = () => ({ matches: isMobile })
+    const svg = select(document.querySelector('svg'))
+    const xScale = scaleTime()
+      .domain([new Date('2026-06-13T00:00:00Z'), new Date('2026-12-13T00:00:00Z')])
+      .range([0, 1000])
+    const yScale = scaleLinear().domain([0, 1]).range([300, 0])
+
+    renderAxes(svg, { xScale, yScale, width: 1000, height: 300, timeRange: '6m' })
+
+    const firstLabel = document.querySelector('.x.axis .tick text')
+    expect(firstLabel.textContent).toBe('13 Jun 26')
+    expect(firstLabel.style.textAnchor).toBe('start')
+    expect(firstLabel.querySelector('tspan').hasAttribute('dx')).toBe(false)
+    expect(document.querySelectorAll('.x.axis .tick text')[1].style.textAnchor).not.toBe('start')
+  })
+
   test('restores the rightmost tick label when now is out of visible extent for 6m view', () => {
     const svg = select(document.querySelector('svg'))
 
