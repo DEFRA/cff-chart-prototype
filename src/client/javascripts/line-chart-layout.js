@@ -5,7 +5,6 @@ import {
   DISPLAYED_HOUR_ON_X_AXIS,
   Y_AXIS_CLASS,
   TEXT_ANCHOR_START,
-  TEXT_ANCHOR_MIDDLE,
   TEXT_ANCHOR_ATTR,
   TICK_OFFSET_X1,
   TICK_TEXT_OFFSET_X,
@@ -29,44 +28,38 @@ import {
 } from './line-chart-scale-utils.js'
 
 const FIVE_DAY_RANGE = '5d'
-const ONE_MONTH_RANGE = '1m'
 const SIX_MONTH_RANGE = '6m'
 const ONE_YEAR_RANGE = '1y'
 const THREE_YEAR_RANGE = '3y'
-const FIVE_YEAR_RANGE = '5y'
 const TWO_LINE_MONTH_YEAR_RANGES = new Set([SIX_MONTH_RANGE, ONE_YEAR_RANGE, THREE_YEAR_RANGE])
 const X_AXIS_TIME_TSPAN_DY = '15'
 const TIME_LABEL_DY = '0.71em'
 const FIXED_X_TICK_COUNT = 6
+const HISTORIC_GRID_DIVISIONS = 6
 const DEFAULT_REMOVE_LAST_N_TICKS = 0
-const MIDNIGHT_HOUR = 0
 const MOBILE_VIEWPORT_MAX_WIDTH_PX = 640
 const MOBILE_MAX_WIDTH_MEDIA_QUERY = `(max-width: ${MOBILE_VIEWPORT_MAX_WIDTH_PX}px)`
 const MOBILE_Y_TICK_TEXT_OFFSET = 6
 const SVG_NAMESPACE_URI = 'http://www.w3.org/2000/svg'
 const FULL_FIVE_DAY_VIEW_DURATION_THRESHOLD = 4.5
 const MS_PER_DAY = 1000 * 60 * 60 * 24
-const FIRST_TICK_OFFSET_DESKTOP = '12'
-const FIRST_TICK_OFFSET_MOBILE = '0'
-const TIME_INDICATOR_RANGES = [FIVE_DAY_RANGE, ONE_MONTH_RANGE, SIX_MONTH_RANGE, ONE_YEAR_RANGE, THREE_YEAR_RANGE, FIVE_YEAR_RANGE]
-const DAY_ALIGNED_TICK_THRESHOLD_DAYS = 7
-const DAY_ALIGNED_MIN_DURATION_DAYS = 4
-const FINAL_HISTORIC_ZOOM_THRESHOLD_DAYS = 6.5
-const DAY_ALIGNED_RANGES = new Set([SIX_MONTH_RANGE, ONE_YEAR_RANGE, THREE_YEAR_RANGE])
-const DAY_CADENCE_HOUR = DISPLAYED_HOUR_ON_X_AXIS
+const TIME_INDICATOR_RANGES = new Set([FIVE_DAY_RANGE, SIX_MONTH_RANGE, ONE_YEAR_RANGE, THREE_YEAR_RANGE])
+const HISTORIC_RANGES = new Set([SIX_MONTH_RANGE, ONE_YEAR_RANGE, THREE_YEAR_RANGE])
 
-function isNowVisibleInExtent(xExtent, timeRange, nowMs = Date.now()) {
-  if (!TIME_INDICATOR_RANGES.includes(timeRange)) {
+function isNowVisibleInExtent (xExtent, timeRange, width, nowMs = Date.now()) {
+  if (!TIME_INDICATOR_RANGES.has(timeRange)) {
     return false
   }
 
   const minTime = xExtent[0].getTime()
   const maxTime = xExtent[1].getTime()
+  // Historic domains end at "now", so allow one pixel of slack to match updateTimeIndicator's floored position
+  const onePixelMs = width > 0 ? (maxTime - minTime) / width : 0
 
-  return nowMs >= minTime && nowMs <= maxTime
+  return nowMs >= minTime && nowMs <= maxTime + onePixelMs
 }
 
-function getFiveDayTicksWithTodayEnd(xExtent, nowMs = Date.now()) {
+function getFiveDayTicksWithTodayEnd (xExtent, nowMs = Date.now()) {
   const maxTime = Math.min(xExtent[1].getTime(), nowMs)
   const minTime = xExtent[0].getTime()
 
@@ -94,166 +87,42 @@ function getFiveDayTicksWithTodayEnd(xExtent, nowMs = Date.now()) {
   return ticks
 }
 
-function getFixedHourDailyTicks(xExtent, hour = DAY_CADENCE_HOUR) {
-  const startMs = xExtent[0].getTime()
-  const endMs = xExtent[1].getTime()
-
-  const cursor = new Date(startMs)
-  cursor.setHours(hour, 0, 0, 0)
-  if (cursor.getTime() < startMs) {
-    cursor.setDate(cursor.getDate() + 1)
+function getRangeTickValues (xExtent, timeRange, visibleDurationDays, nowMs) {
+  if (timeRange === FIVE_DAY_RANGE && visibleDurationDays >= FULL_FIVE_DAY_VIEW_DURATION_THRESHOLD) {
+    return getFiveDayTicksWithTodayEnd(xExtent, nowMs)
   }
 
-  const ticks = []
-  while (cursor.getTime() <= endMs) {
-    ticks.push(new Date(cursor.getTime()))
-    cursor.setDate(cursor.getDate() + 1)
+  if (HISTORIC_RANGES.has(timeRange)) {
+    return generateFixedTickValues(xExtent, HISTORIC_GRID_DIVISIONS + 1)
   }
 
-  if (ticks.length > 0) {
-    return ticks
-  }
-
-  const fallbackTick = new Date(endMs)
-  fallbackTick.setHours(hour, 0, 0, 0)
-  if (fallbackTick.getTime() > endMs) {
-    fallbackTick.setDate(fallbackTick.getDate() - 1)
-  }
-
-  return [fallbackTick]
+  return generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT)
 }
 
-function getFixedHourCadenceTicks(xExtent, targetTickCount = FIXED_X_TICK_COUNT, hour = DAY_CADENCE_HOUR, minStepDays = 1) {
-  const dailyTicks = getFixedHourDailyTicks(xExtent, hour)
-  if (dailyTicks.length <= targetTickCount) {
-    if (minStepDays <= 1) {
-      return dailyTicks
-    }
-
-    const filtered = dailyTicks.filter((tick) => {
-      const dayNumber = Math.floor(tick.getTime() / MS_PER_DAY)
-      return dayNumber % minStepDays === 0
-    })
-
-    if (filtered.length > 0) {
-      const finalDailyTick = dailyTicks.at(-1)
-      if (finalDailyTick && filtered.at(-1)?.getTime() !== finalDailyTick.getTime()) {
-        return [...filtered, finalDailyTick]
-      }
-
-      return filtered
-    }
-
-    return dailyTicks
-  }
-
-  const stepDays = Math.max(minStepDays, Math.ceil((dailyTicks.length - 1) / Math.max(1, targetTickCount - 1)))
-  const ticks = dailyTicks.filter((tick) => {
-    const dayNumber = Math.floor(tick.getTime() / MS_PER_DAY)
-    return dayNumber % stepDays === 0
-  }).slice(0, Math.max(1, targetTickCount - 1))
-
-  if (ticks.length === 0 && dailyTicks.length > 0) {
-    ticks.push(dailyTicks[0])
-  }
-
-  const lastTick = dailyTicks.at(-1)
-  if (lastTick && ticks.at(-1)?.getTime() !== lastTick.getTime()) {
-    ticks.push(lastTick)
-  }
-
-  return ticks.slice(0, targetTickCount)
-}
-
-function calculateTickInterval(xExtent, timeRange, _width, nowMs = Date.now()) {
+function calculateTickInterval (xExtent, timeRange, width, nowMs = Date.now()) {
   const labelMode = getLabelModeForExtent(timeRange, xExtent)
   const visibleDurationDays = getVisibleDurationDays(xExtent)
-  const isNearFullFiveDayView = timeRange === FIVE_DAY_RANGE && visibleDurationDays >= FULL_FIVE_DAY_VIEW_DURATION_THRESHOLD
-  const useDayAlignedTicks =
-    DAY_ALIGNED_RANGES.has(timeRange) &&
-    visibleDurationDays > DAY_ALIGNED_MIN_DURATION_DAYS &&
-    visibleDurationDays <= DAY_ALIGNED_TICK_THRESHOLD_DAYS
-
-  const configFactories = {
-    [FIVE_DAY_RANGE]: () => ({
-      tickValues: isNearFullFiveDayView
-        ? getFiveDayTicksWithTodayEnd(xExtent, nowMs)
-        : generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-      labelMode,
-      removeLastNTicks: 1,
-      hideFirstTickLabel: !isNearFullFiveDayView
-    }),
-    [ONE_MONTH_RANGE]: () => ({
-      tickValues: generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-      labelMode,
-      removeLastNTicks: DEFAULT_REMOVE_LAST_N_TICKS,
-      hideFirstTickLabel: true
-    }),
-    [SIX_MONTH_RANGE]: () => ({
-      tickValues: generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-      labelMode,
-      removeLastNTicks: 1,
-      hideFirstTickLabel: true
-    }),
-    [ONE_YEAR_RANGE]: () => ({
-      tickValues: generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-      labelMode,
-      removeLastNTicks: 1,
-      hideFirstTickLabel: true
-    }),
-    [THREE_YEAR_RANGE]: () => ({
-      tickValues: generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-      labelMode,
-      removeLastNTicks: 1,
-      hideFirstTickLabel: true
-    }),
-    [FIVE_YEAR_RANGE]: () => ({
-      tickValues: generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-      labelMode,
-      removeLastNTicks: DEFAULT_REMOVE_LAST_N_TICKS,
-      hideFirstTickLabel: true
-    })
-  }
-
-  const config = (configFactories[timeRange] ?? (() => ({
-    tickValues: generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT),
-    labelMode,
-    removeLastNTicks: DEFAULT_REMOVE_LAST_N_TICKS,
-    hideFirstTickLabel: true
-  })))()
 
   // Only remove the rightmost tick label while the live "now" indicator is visible.
   // If users pan/zoom so "now" is out of view, keep a normal rightmost date label.
-  const shouldHideRightmostTick = config.removeLastNTicks > 0 && isNowVisibleInExtent(xExtent, timeRange, nowMs)
-  config.removeLastNTicks = shouldHideRightmostTick ? config.removeLastNTicks : DEFAULT_REMOVE_LAST_N_TICKS
+  const hidesRightmostTick = isNowVisibleInExtent(xExtent, timeRange, width, nowMs)
 
-  if (useDayAlignedTicks) {
-    // In zoomed historic views, keep stable midnight cadence and match 5-day tick density.
-    const dailyTicks = getFixedHourDailyTicks(xExtent, MIDNIGHT_HOUR)
-    const useFixedTickValues =
-      visibleDurationDays <= FINAL_HISTORIC_ZOOM_THRESHOLD_DAYS ||
-      dailyTicks.length < FIXED_X_TICK_COUNT
-
-    if (useFixedTickValues) {
-      config.tickValues = generateFixedTickValues(xExtent, FIXED_X_TICK_COUNT)
-    } else {
-      config.tickValues = getFixedHourCadenceTicks(xExtent, FIXED_X_TICK_COUNT, MIDNIGHT_HOUR)
-    }
-    config.hideFirstTickLabel = true
-    config.removeLastNTicks = DEFAULT_REMOVE_LAST_N_TICKS
+  return {
+    tickValues: getRangeTickValues(xExtent, timeRange, visibleDurationDays, nowMs),
+    labelMode,
+    removeLastNTicks: hidesRightmostTick ? 1 : DEFAULT_REMOVE_LAST_N_TICKS,
+    hideFirstTickLabel: false
   }
-
-  return config
 }
 
-export function getTickConfigForRender(xScale, timeRange, width, nowMs = Date.now()) {
+export function getTickConfigForRender (xScale, timeRange, width, nowMs = Date.now()) {
   const visibleExtent = xScale.domain()
   const tickConfig = calculateTickInterval(visibleExtent, timeRange, width, nowMs)
   tickConfig.timeRange = timeRange
   return tickConfig
 }
 
-function removeLastTickLabel(svg, count = 1) {
+function removeLastTickLabel (svg, count = 1) {
   const xAxisTicks = svg.select('.x.axis').selectAll('.tick')
   const tickCount = xAxisTicks.size()
 
@@ -266,7 +135,7 @@ function removeLastTickLabel(svg, count = 1) {
   }
 }
 
-function removeFirstTickLabel(svg) {
+function removeFirstTickLabel (svg) {
   const xAxisTicks = svg.select('.x.axis').selectAll('.tick')
   const tickCount = xAxisTicks.size()
 
@@ -276,11 +145,11 @@ function removeFirstTickLabel(svg) {
   }
 }
 
-function alignEdgeTickLabels(svg) {
+function alignEdgeTickLabels (svg) {
   const xAxisTicks = svg.select('.x.axis').selectAll('.tick')
   const tickCount = xAxisTicks.size()
-  const isMobileViewport = globalThis.matchMedia?.(MOBILE_MAX_WIDTH_MEDIA_QUERY)?.matches ?? false
-  const firstTickOffset = isMobileViewport ? FIRST_TICK_OFFSET_MOBILE : FIRST_TICK_OFFSET_DESKTOP
+
+  xAxisTicks.select('text').style(TEXT_ANCHOR_ATTR, 'middle')
 
   if (tickCount === 0) {
     return
@@ -288,33 +157,25 @@ function alignEdgeTickLabels(svg) {
 
   const firstTickText = select(xAxisTicks.nodes()[0]).select('text')
   if (!firstTickText.empty()) {
-    firstTickText.style(TEXT_ANCHOR_ATTR, TEXT_ANCHOR_MIDDLE)
+    firstTickText.style(TEXT_ANCHOR_ATTR, TEXT_ANCHOR_START)
+    firstTickText.attr('x', 0)
+    firstTickText.selectAll('tspan').attr('x', 0).attr('dx', null)
+  }
 
-    if (firstTickOffset === FIRST_TICK_OFFSET_MOBILE) {
-      return
-    }
-
-    firstTickText.selectAll('tspan').each(function () {
-      const tspan = select(this)
-      const currentX = tspan.attr('x')
-      if (currentX !== null) {
-        tspan.attr('x', firstTickOffset)
-      } else {
-        tspan.attr('dx', firstTickOffset)
-      }
-    })
+  if (tickCount > 1) {
+    select(xAxisTicks.nodes()[tickCount - 1]).select('text').style(TEXT_ANCHOR_ATTR, 'end')
   }
 }
 
-function makeTspan(text, x, dy) {
+function makeTspan (text, x, dy) {
   const tspan = document.createElementNS(SVG_NAMESPACE_URI, 'tspan')
   tspan.textContent = text
-  if (x !== undefined) {tspan.setAttribute('x', x)}
-  if (dy !== undefined) {tspan.setAttribute('dy', dy)}
+  if (x !== undefined) { tspan.setAttribute('x', x) }
+  if (dy !== undefined) { tspan.setAttribute('dy', dy) }
   return tspan
 }
 
-function appendTickTspans(textEl, tickDate, labelMode, isTwoLine) {
+function appendTickTspans (textEl, tickDate, labelMode, isTwoLine) {
   if (labelMode === TIME_AND_DATE_LABEL_MODE) {
     textEl.appendChild(makeTspan(formatTickTime(tickDate)))
     textEl.appendChild(makeTspan(timeFormat('%-e %b')(tickDate), '0', X_AXIS_TIME_TSPAN_DY))
@@ -322,25 +183,19 @@ function appendTickTspans(textEl, tickDate, labelMode, isTwoLine) {
   }
 
   if (labelMode === MONTH_YEAR_LABEL_MODE) {
-    if (isTwoLine) {
-      textEl.appendChild(makeTspan(timeFormat('%b')(tickDate)))
-      textEl.appendChild(makeTspan(timeFormat('%Y')(tickDate), '0', X_AXIS_TIME_TSPAN_DY))
-    } else {
-      textEl.appendChild(makeTspan(timeFormat('%b %y')(tickDate)))
-    }
+    textEl.appendChild(makeTspan(timeFormat(isTwoLine ? '%-e %b %y' : '%b %y')(tickDate)))
     return
   }
 
   if (labelMode === DATE_LABEL_MODE && isTwoLine) {
-    textEl.appendChild(makeTspan(timeFormat('%-e %b')(tickDate)))
-    textEl.appendChild(makeTspan(timeFormat('%Y')(tickDate), '0', X_AXIS_TIME_TSPAN_DY))
+    textEl.appendChild(makeTspan(timeFormat('%-e %b %y')(tickDate)))
     return
   }
 
   textEl.appendChild(makeTspan(timeFormat('%-e %b')(tickDate)))
 }
 
-function getOrCreateTickText(tickNode) {
+function getOrCreateTickText (tickNode) {
   const existing = tickNode.querySelector('text')
   if (existing) {
     return existing
@@ -355,7 +210,7 @@ function getOrCreateTickText(tickNode) {
   return el
 }
 
-function populateTickLabels(svg, tickConfig) {
+function populateTickLabels (svg, tickConfig) {
   const tickData = svg.select('.x.axis').selectAll('.tick').data()
   const tickElements = Array.from(document.querySelectorAll('.x.axis .tick'))
   const isTwoLine = TWO_LINE_MONTH_YEAR_RANGES.has(tickConfig.timeRange)
@@ -375,7 +230,7 @@ function populateTickLabels(svg, tickConfig) {
   })
 }
 
-export function renderAxes(svg, config) {
+export function renderAxes (svg, config) {
   const { xScale, yScale, width, height, timeRange, tickConfig: providedTickConfig } = config
   const isMobileViewport = globalThis.matchMedia?.(MOBILE_MAX_WIDTH_MEDIA_QUERY)?.matches ?? false
   const yTickTextOffset = isMobileViewport ? MOBILE_Y_TICK_TEXT_OFFSET : TICK_TEXT_OFFSET_X
@@ -390,14 +245,14 @@ export function renderAxes(svg, config) {
   // Generate smart Y-axis ticks that respect the scale's domain
   const yDomain = yScale.domain()
   const yRange = yDomain[1] - yDomain[0]
-  
+
   // Calculate appropriate tick count based on domain range
   const yTickCount = getAdaptiveYTickCount(yRange)
-  
+
   // Generate unique ticks without duplicates
   const yTickValues = generateUniqueYTicks(yScale, yTickCount)
   const yAxisTickFormat = getYAxisLabelFormatter(yRange)
-  
+
   const yAxis = axisLeft()
     .scale(yScale)
     .tickValues(yTickValues)
@@ -424,7 +279,7 @@ export function renderAxes(svg, config) {
   svg.selectAll(`${Y_AXIS_CLASS} .tick text`).attr('x', yTickTextOffset)
 }
 
-export function renderGridLines(svg, xScale, yScale, height, width, timeRange, tickConfigArg = null) {
+export function renderGridLines (svg, xScale, yScale, height, width, timeRange, tickConfigArg = null) {
   const tickConfig = tickConfigArg || getTickConfigForRender(xScale, timeRange, width)
   const visibleExtent = xScale.domain()
 
@@ -446,9 +301,9 @@ export function renderGridLines(svg, xScale, yScale, height, width, timeRange, t
   // Use same smart tick calculation as renderAxes for consistency
   const yDomain = yScale.domain()
   const yRange = yDomain[1] - yDomain[0]
-  
+
   const yTickCount = getAdaptiveYTickCount(yRange)
-  
+
   const yTickValues = generateUniqueYTicks(yScale, yTickCount)
 
   svg.select('.y.grid')
@@ -460,8 +315,8 @@ export function renderGridLines(svg, xScale, yScale, height, width, timeRange, t
     )
 }
 
-export function updateTimeIndicator(_svg, timeLabel, timeLine, xScale, height, isMobile, timeRange) {
-  const allowTimeIndicator = TIME_INDICATOR_RANGES.includes(timeRange)
+export function updateTimeIndicator (timeLabel, timeLine, xScale, height, isMobile, timeRange) {
+  const allowTimeIndicator = TIME_INDICATOR_RANGES.has(timeRange)
 
   if (!allowTimeIndicator) {
     timeLine.style('display', 'none')
@@ -487,14 +342,18 @@ export function updateTimeIndicator(_svg, timeLabel, timeLine, xScale, height, i
     .attr('x', isMobile ? TIME_LABEL_OFFSET_X_MOBILE : TIME_LABEL_OFFSET_X_DESKTOP)
     .style('display', isVisible ? null : 'none')
 
+  const showTime = !TWO_LINE_MONTH_YEAR_RANGES.has(timeRange)
+
   timeLabel.select('.time-now-text__time')
-    .text(timeFormat('%-I:%M%p')(now).toLowerCase())
+    .text(showTime ? timeFormat('%-I:%M%p')(now).toLowerCase() : '')
 
   timeLabel.select('.time-now-text__date')
-    .text(timeFormat('%-e %b')(now))
+    .attr('dy', showTime ? X_AXIS_TIME_TSPAN_DY : TIME_LABEL_DY)
+    .attr(TEXT_ANCHOR_ATTR, showTime ? 'middle' : 'end')
+    .text(timeFormat(showTime ? '%-e %b' : '%-e %b %y')(now))
 }
 
-export function hideOverlappingTicks(timeLabel, _timeRange) {
+export function hideOverlappingTicks (timeLabel) {
   const timeLabelNode = timeLabel.node()
   if (!timeLabelNode) {
     return

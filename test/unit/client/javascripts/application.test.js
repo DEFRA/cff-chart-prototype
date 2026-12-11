@@ -1,6 +1,7 @@
 import { describe, beforeEach, afterEach, test, expect, vi } from 'vitest'
 import { initAll } from 'govuk-frontend'
 import { JSDOM } from 'jsdom'
+import { setupZoomControls } from '../../../../src/client/javascripts/application-ui.js'
 
 vi.mock('govuk-frontend', () => ({
   initAll: vi.fn()
@@ -133,56 +134,100 @@ describe('time filter state with historic data availability', () => {
   })
 })
 
-describe('splash page chart style radio keyboard support', () => {
+describe('interactive chart rendering', () => {
   let previousDocument
   let previousWindow
+  let previousFlood
 
   beforeEach(() => {
     previousDocument = globalThis.document
     previousWindow = globalThis.window
+    previousFlood = globalThis.flood
 
     const dom = new JSDOM(`
       <body>
-        <form>
-          <input type="radio" id="chart-style-a" name="chartStyle" value="styleA" checked>
-          <input type="radio" id="chart-style-b" name="chartStyle" value="styleB">
-          <input type="radio" id="chart-style-c" name="chartStyle" value="styleC">
-        </form>
+        <div id="line-chart"></div>
+        <div class="defra-line-chart__control-row"></div>
+        <a class="time-filter-link" data-filter="5d" href="#line-chart">5 days</a>
+        <a class="time-filter-link" data-filter="6m" href="#line-chart">6 months</a>
+        <input id="threshold-top-normal" type="checkbox" checked>
       </body>
     `)
 
     globalThis.window = dom.window
     globalThis.document = dom.window.document
+    globalThis.flood = {
+      model: {
+        id: '3089',
+        telemetry: { observed: [{ dateTime: new Date().toISOString(), value: 1.1 }] },
+        historicData: [{ dateTime: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(), value: 1.2 }]
+      }
+    }
   })
 
   afterEach(() => {
     globalThis.document = previousDocument
     globalThis.window = previousWindow
+    globalThis.flood = previousFlood
   })
 
-  test('makes each chart style radio tabbable', async () => {
-    vi.resetModules()
-    await vi.importActual('../../../../src/client/javascripts/application.js')
+  describe('zoom control states', () => {
+    test('enables controls after zooming and disables them again on reset', () => {
+      const previousDocument = globalThis.document
+      const dom = new JSDOM(`
+        <div id="line-chart"></div>
+        <button id="zoom-in-btn"></button>
+        <button id="zoom-out-btn"></button>
+        <button id="pan-left-btn"></button>
+        <button id="pan-right-btn"></button>
+        <button id="zoom-reset-btn"></button>
+      `)
+      globalThis.document = dom.window.document
 
-    const radios = document.querySelectorAll('input[type="radio"][name="chartStyle"]')
-    radios.forEach(radio => {
-      expect(radio.getAttribute('tabindex')).toBe('0')
+      try {
+        setupZoomControls()
+        const chart = document.getElementById('line-chart')
+        const buttons = [...document.querySelectorAll('button')]
+
+        expect(buttons.map(button => button.disabled)).toEqual([false, true, true, true, true])
+        expect(chart.classList.contains('defra-line-chart__container--zoomed')).toBe(false)
+        chart.updateZoomControls(2)
+        expect(buttons.map(button => button.disabled)).toEqual([false, false, false, false, false])
+        expect(chart.classList.contains('defra-line-chart__container--zoomed')).toBe(true)
+        chart.updateZoomControls(1)
+        expect(buttons.map(button => button.disabled)).toEqual([false, true, true, true, true])
+        expect(chart.classList.contains('defra-line-chart__container--zoomed')).toBe(false)
+      } finally {
+        globalThis.document = previousDocument
+        dom.window.close()
+      }
     })
   })
 
-  test('selects focused chart style radio on Enter', async () => {
+  test('renders the interactive chart and thresholds without a style selection', async () => {
     vi.resetModules()
     await vi.importActual('../../../../src/client/javascripts/application.js')
 
-    const styleARadio = document.getElementById('chart-style-a')
-    const styleBRadio = document.getElementById('chart-style-b')
+    const { lineChart: renderChart } = await import('../../../../src/client/javascripts/line-chart.js')
+    expect(renderChart).toHaveBeenLastCalledWith('line-chart', globalThis.flood.model.telemetry, expect.objectContaining({
+      timeRange: '5d',
+      enableZoom: false,
+      activeThresholdId: 'top-normal',
+      thresholds: expect.arrayContaining([expect.objectContaining({ id: 'top-normal' })])
+    }))
+    expect(document.querySelector('.defra-line-chart__control-row').style.display).toBe('none')
+  })
 
-    expect(styleARadio.checked).toBe(true)
-    expect(styleBRadio.checked).toBe(false)
+  test('enables zoom and merges historic data for longer time ranges', async () => {
+    vi.resetModules()
+    await vi.importActual('../../../../src/client/javascripts/application.js')
 
-    styleBRadio.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    document.querySelector('[data-filter="6m"]').click()
 
-    expect(styleARadio.checked).toBe(false)
-    expect(styleBRadio.checked).toBe(true)
+    const { lineChart: renderChart } = await import('../../../../src/client/javascripts/line-chart.js')
+    expect(renderChart).toHaveBeenLastCalledWith('line-chart', {
+      observed: [...globalThis.flood.model.historicData, ...globalThis.flood.model.telemetry.observed]
+    }, expect.objectContaining({ timeRange: '6m', enableZoom: true }))
+    expect(document.querySelector('.defra-line-chart__control-row').style.display).toBe('')
   })
 })
