@@ -165,6 +165,12 @@ describe('interactive chart rendering', () => {
     }
   })
 
+  afterEach(() => {
+    globalThis.document = previousDocument
+    globalThis.window = previousWindow
+    globalThis.flood = previousFlood
+  })
+
   describe('zoom control states', () => {
     test('enables controls after zooming and disables them again on reset', () => {
       const previousDocument = globalThis.document
@@ -196,12 +202,6 @@ describe('interactive chart rendering', () => {
         dom.window.close()
       }
     })
-  })
-
-  afterEach(() => {
-    globalThis.document = previousDocument
-    globalThis.window = previousWindow
-    globalThis.flood = previousFlood
   })
 
   test('renders the interactive chart and thresholds without a style selection', async () => {

@@ -213,6 +213,8 @@ function handleTimeFilterClick(link, stationId, currentFilter, historicDataRef, 
       currentFilter.value = nextFilter
       renderChart()
     }
+  }).catch(error => {
+    console.error('Failed to apply time filter:', error)
   })
 }
 

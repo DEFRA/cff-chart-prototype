@@ -31,6 +31,45 @@ function initializeZoom (config) {
     svg,
     mainGroup,
     stateRef,
+    container,
+    zoomRef
+  } = config
+
+  zoomRef.baseXScaleRef = zoomRef.baseXScaleRef || { current: stateRef.xScale.copy() }
+  zoomRef.baseXScaleRef.current = stateRef.xScale.copy()
+  zoomRef.baseYScaleRef = zoomRef.baseYScaleRef || { current: stateRef.yScale.copy() }
+  zoomRef.baseYScaleRef.current = stateRef.yScale.copy()
+  const dismissThreshold = createThresholdDismissHandler(stateRef)
+  const handleZoomEvent = createZoomEventHandler(config, dismissThreshold)
+
+  const zoomSetup = setupZoomBehavior({
+    svg,
+    mainGroup,
+    width: stateRef.width,
+    height: stateRef.height,
+    margin: stateRef.margin,
+    handleZoomEvent,
+    baseXScale: zoomRef.baseXScaleRef.current
+  })
+
+  zoomRef.behavior = zoomSetup.zoomBehavior
+  zoomRef.rect = zoomSetup.zoomRect
+
+  const getZoomFocalPoint = () => {
+    if (stateRef.isLocked && Number.isFinite(stateRef.lockedX)) {
+      return [stateRef.lockedX, stateRef.height / 2]
+    }
+
+    return null
+  }
+
+  setupZoomControls(container, mainGroup, zoomRef.behavior, zoomSetup.maxScale, getZoomFocalPoint)
+}
+
+function createZoomEventHandler (config, dismissThreshold) {
+  const {
+    svg,
+    stateRef,
     dataCache,
     timeRange,
     significantContainer,
@@ -42,13 +81,7 @@ function initializeZoom (config) {
     zoomRef
   } = config
 
-  zoomRef.baseXScaleRef = zoomRef.baseXScaleRef || { current: stateRef.xScale.copy() }
-  zoomRef.baseXScaleRef.current = stateRef.xScale.copy()
-  zoomRef.baseYScaleRef = zoomRef.baseYScaleRef || { current: stateRef.yScale.copy() }
-  zoomRef.baseYScaleRef.current = stateRef.yScale.copy()
-  const dismissThreshold = createThresholdDismissHandler(stateRef)
-
-  const handleZoomEvent = (event) => {
+  return (event) => {
     const result = createZoomHandler({
       svg,
       baseXScale: zoomRef.baseXScaleRef.current,
@@ -100,29 +133,6 @@ function initializeZoom (config) {
       stateRef.lockedX = result.xScale(new Date(stateRef.lockedDataPoint.dateTime))
     }
   }
-
-  const zoomSetup = setupZoomBehavior({
-    svg,
-    mainGroup,
-    width: stateRef.width,
-    height: stateRef.height,
-    margin: stateRef.margin,
-    handleZoomEvent,
-    baseXScale: zoomRef.baseXScaleRef.current
-  })
-
-  zoomRef.behavior = zoomSetup.zoomBehavior
-  zoomRef.rect = zoomSetup.zoomRect
-
-  const getZoomFocalPoint = () => {
-    if (stateRef.isLocked && Number.isFinite(stateRef.lockedX)) {
-      return [stateRef.lockedX, stateRef.height / 2]
-    }
-
-    return null
-  }
-
-  setupZoomControls(container, mainGroup, zoomRef.behavior, zoomSetup.maxScale, getZoomFocalPoint)
 }
 
 function renderChartComponents (config) {
